@@ -2,7 +2,7 @@
 
 // The cache contains only the public application files. Journal entries stay in IndexedDB.
 const prefix = "memory-map:" + self.registration.scope + ":";
-const cacheName = prefix + "8";
+const cacheName = prefix + "9";
 const icons = [
   "audio",
   "back",

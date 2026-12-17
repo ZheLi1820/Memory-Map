@@ -412,7 +412,8 @@ function drawBase(ctx, w, h, c, mix, nodes = []) {
   if (collect) {
     const nearNewYork = c.lng >= -74.26 && c.lng <= -73.70 && c.lat >= 40.49 && c.lat <= 40.92;
     const inNewYork = nearNewYork && (containing(localParts, c.lng, c.lat) || !containing(metroParts, c.lng, c.lat));
-    if (!inNewYork && c.zoom >= 10 && navigator.onLine && /^https?:$/.test(location.protocol) && state.view === "Map") {
+    // Country searches open at zoom 4. Keep the online map continuous from there to street level.
+    if (!inNewYork && c.zoom >= 4 && navigator.onLine && /^https?:$/.test(location.protocol) && state.view === "Map") {
       hasStreets = drawCityStreets(ctx, w, h, c, mix);
     }
     $("#osm-credit").hidden = !hasStreets;
