@@ -507,6 +507,7 @@ body.night #app {
   border-radius: 6px 6px 0 0;
   pointer-events: none;
 }
+#osm-credit { color: inherit; pointer-events: auto; }
 #add {
   position: absolute;
   z-index: 4;

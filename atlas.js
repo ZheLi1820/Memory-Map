@@ -160,7 +160,7 @@ function focusPlace(p, zoom) {
   state.camera = {
     lng: p.lng,
     lat: p.lat,
-    zoom: zoom ?? (p.countryOnly ? 4 : p.city === "New York" ? 14 : 8),
+    zoom: zoom ?? (p.countryOnly ? 4 : p.city === "New York" ? 14 : p.city === p.name ? 13 : 15),
   };
 }
 function ctxFor(canvas, w, h) {
@@ -264,6 +264,42 @@ function nodesFor(records, w = rect().width, h = rect().height, c = state.camera
 }
 let mapTargets = [];
 let geographicPaths = {};
+// The same Web Mercator camera positions the street tiles and the journal's markers.
+const streetTiles = new Map();
+function drawCityStreets(ctx, w, h, camera, mix) {
+  const z = Math.floor(camera.zoom), count = 2 ** z;
+  const size = 256 * 2 ** (camera.zoom - z);
+  const left = (camera.lng + 180) / 360 * count - w / (2 * size);
+  const top = (0.5 - merc(camera.lat)) * count - h / (2 * size);
+  let painted = false;
+  ctx.save();
+  ctx.filter = "saturate(" + (0.55 - mix * 0.37) + ") brightness(" + (1 - mix * 0.78) + ")";
+  for (let y = Math.max(0, Math.floor(top)); y < Math.min(count, Math.ceil(top + h / size)); y++) {
+    for (let x = Math.floor(left); x < Math.ceil(left + w / size); x++) {
+      const key = z + "/" + ((x % count + count) % count) + "/" + y;
+      let tile = streetTiles.get(key);
+      if (!tile || (tile.retryAfter && Date.now() >= tile.retryAfter)) {
+        tile = new Image();
+        tile.onload = queueMap;
+        tile.onerror = () => { tile.retryAfter = Date.now() + 60000; };
+        tile.crossOrigin = "anonymous";
+        tile.src = "https://tile.openstreetmap.org/" + key + ".png";
+      }
+      streetTiles.delete(key);
+      streetTiles.set(key, tile);
+      if (tile.complete && tile.naturalWidth) {
+        const dx = Math.round((x - left) * size), dy = Math.round((y - top) * size);
+        ctx.drawImage(tile, dx, dy, Math.round((x + 1 - left) * size) - dx,
+          Math.round((y + 1 - top) * size) - dy);
+        painted = true;
+      }
+    }
+  }
+  ctx.restore();
+  const cacheLimit = Math.max(160, (Math.ceil(w / size) + 1) * (Math.ceil(h / size) + 1));
+  while (streetTiles.size > cacheLimit) streetTiles.delete(streetTiles.keys().next().value);
+  return painted;
+}
 function drawBase(ctx, w, h, c, mix, nodes = []) {
   const collect = ctx.canvas.id === "map";
   if (collect) mapTargets = [];
@@ -372,6 +408,16 @@ function drawBase(ctx, w, h, c, mix, nodes = []) {
   ctx.lineWidth = (streetWidth * 2.1 + 0.35) * (1 - 0.55 * mix);
   ctx.stroke(paths.main);
   ctx.restore();
+  let hasStreets = false;
+  if (collect) {
+    const nearNewYork = c.lng >= -74.26 && c.lng <= -73.70 && c.lat >= 40.49 && c.lat <= 40.92;
+    const inNewYork = nearNewYork && (containing(localParts, c.lng, c.lat) || !containing(metroParts, c.lng, c.lat));
+    if (!inNewYork && c.zoom >= 10 && navigator.onLine && /^https?:$/.test(location.protocol) && state.view === "Map") {
+      hasStreets = drawCityStreets(ctx, w, h, c, mix);
+    }
+    $("#osm-credit").hidden = !hasStreets;
+    $("#atlas-credit").hidden = hasStreets;
+  }
   const occupied = [];
   function label(name, x, y, size = 12, place = null, area = false) {
     if (!name || x < 5 || x > w - 5 || y < 12 || y > h - 5) return;
@@ -465,6 +511,7 @@ function drawBase(ctx, w, h, c, mix, nodes = []) {
     }
   }
   for (const p of c.zoom < 4 ? countryIndex : cityIndex) {
+    if (hasStreets) break; // Street tiles already carry city labels.
     if (
       p.minZoom > c.zoom ||
       Math.abs(wrap(p.lng - c.lng)) > xRadius ||
@@ -728,6 +775,11 @@ function zoomMap(step, x = rect().width / 2, y = rect().height / 2) {
   queueMap();
 }
 function bindMap() {
+  window.addEventListener("offline", queueMap);
+  window.addEventListener("online", () => {
+    for (const [key, tile] of streetTiles) if (tile.retryAfter) streetTiles.delete(key);
+    queueMap();
+  });
   const canvas = $("#map");
   let drag = null;
   canvas.onpointerdown = (e) => {

@@ -286,7 +286,7 @@ function startJournal(entryPlace = null) {
   const u = user();
   if (!state.region || isSample()) {
     const p = entryPlace || u.regionPoint || findPlaces(u.currentRegion || "")[0];
-    if (p) focusPlace(p, p.city === "New York" ? 13 : p.countryOnly ? 4 : 7);
+    if (p) focusPlace(p, p.countryOnly ? 4 : 13);
     state.region = p;
   }
   refresh();
@@ -458,7 +458,13 @@ function resultButton(place, index) {
 }
 
 async function addPhotonResults(q, locations, section, request) {
-  const params = new URLSearchParams({ q, bbox: "-74.26,40.49,-73.70,40.92", limit: "8" });
+  const params = new URLSearchParams({ q, limit: "8" });
+  // Prefer the visible city. A qualified query such as "Musée d’Orsay, Paris" searches globally.
+  if (state.camera.zoom >= 7 && !q.includes(",")) {
+    params.set("lat", state.camera.lat.toFixed(2));
+    params.set("lon", state.camera.lng.toFixed(2));
+    params.set("zoom", "12");
+  }
   const timeout = setTimeout(() => request.abort(), 6000);
   try {
     const response = await fetch("https://photon.komoot.io/api/?" + params, {
@@ -473,17 +479,18 @@ async function addPhotonResults(q, locations, section, request) {
       const [lng, lat] = feature.geometry?.coordinates || [];
       if (!p?.name || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
       const borough = containing(localParts, lng, lat);
-      if (!borough) continue; // The query rectangle also includes parts of New Jersey.
       const id = "osm-" + p.osm_type + "-" + p.osm_id;
       if (locations.some(item => item.id === id || (item.name.toLowerCase() === p.name.toLowerCase() &&
           Math.abs(item.lat - lat) < 0.001 && Math.abs(item.lng - lng) < 0.001))) continue;
-      const place = { id, name: p.name, lat, lng, city: "New York", country: "United States of America",
-        region: unique([[p.housenumber, p.street].filter(Boolean).join(" "), borough.name]).join(", ") };
+      const city = borough ? "New York" : p.city || (p.type === "city" ? p.name : "");
+      const place = { id, name: p.name, lat, lng, city, country: borough ? "United States of America" : p.country || "",
+        countryOnly: p.type === "country",
+        region: unique([[p.housenumber, p.street].filter(Boolean).join(" "), borough?.name || p.district, city, p.state]).join(", ") };
       buttons.push(resultButton(place, locations.length));
       locations.push(place);
     }
-    section.innerHTML = (buttons.length ? '<div class="meta">New York places</div>' + buttons.join("") :
-      '<div class="meta">No additional New York matches.</div>') +
+    section.innerHTML = (buttons.length ? '<div class="meta">Online places</div>' + buttons.join("") :
+      '<div class="meta">No additional online matches.</div>') +
       '<small>Photon · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>';
   } catch {
     if (placeRequest === request) section.textContent = "Online search unavailable. Try the offline atlas or pick a map point.";
@@ -510,7 +517,7 @@ function search(delay = 0) {
   const locations = findPlaces(q);
   const online = q.length >= 3 && navigator.onLine && /\p{L}/u.test(q);
   box.innerHTML =
-    (online ? '<div id="online-places" aria-live="polite"><span class="meta">Searching New York via Photon…</span></div>' : "") +
+    (online ? '<div id="online-places" aria-live="polite"><span class="meta">Searching places via Photon…</span></div>' : "") +
     '<div class="meta">Offline atlas · countries, cities, Manhattan streets and saved places</div>' +
     locations.map(resultButton).join("") +
     (locations.length
@@ -1097,7 +1104,7 @@ function setup() {
     if (open) $("#query").focus();
   };
   $("#recenter").onclick = () => {
-    if (state.region) focusPlace(state.region, state.region.city === "New York" ? 13 : state.region.countryOnly ? 4 : 7);
+    if (state.region) focusPlace(state.region, state.region.countryOnly ? 4 : 13);
     else state.camera = { lat: 20, lng: 0, zoom: 1.5 };
     drawMap();
   };
