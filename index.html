@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f2eb" />
+    <title>Memory Map</title>
+    <link rel="stylesheet" href="assets/masks.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="assets/countries.js"></script>
+    <script defer src="assets/cities.js"></script>
+    <script defer src="assets/boroughs.js"></script>
+    <script defer src="assets/streets.js"></script>
+    <script defer src="assets/metroLand.js"></script>
+    <script defer src="assets/hudsonStreets.js"></script>
+    <script defer src="assets/eastRiverStreets.js"></script>
+    <script defer src="journal.js"></script>
+    <script defer src="assets/nycDetails.js"></script>
+    <script defer src="atlas.js"></script>
+    <script defer src="script.js"></script>
+    <script defer src="views.js"></script>
+    <script defer src="assets/sample.js"></script>
+    <script defer src="social.js"></script>
+    <script defer src="keepsakes.js"></script>
+  </head>
+  <body>
+    <main id="opening">
+      <div class="opening-sign"><i data-icon="map"></i> Memory Map</div>
+      <canvas id="world" aria-label="Grayscale world atlas"></canvas>
+      <div class="opening-copy">
+        <h1>The world is full of places.</h1>
+        <p>Which ones are part of your story?</p>
+        <div class="opening-actions">
+          <button class="primary" id="continue" disabled>Start in New York <span aria-hidden="true">→</span></button>
+          <button id="personal-entry" disabled>Choose my city</button>
+        </div>
+      </div>
+    </main>
+    <div id="app" class="compact" hidden>
+      <aside id="sidebar" aria-label="Journal navigation">
+        <button id="brand" aria-label="Expand navigation" aria-expanded="false" aria-controls="navigation" title="Expand navigation">
+          <i data-icon="collapse"></i><span>Browse</span>
+        </button>
+        <nav id="navigation" aria-label="Browse journal"></nav>
+        <div class="side-bottom">
+          <button id="profile" aria-label="My profile" title="My profile"><i data-icon="profile"></i><span>My profile</span></button>
+          <button id="annual" aria-label="Year in review" title="Year in review"><span class="report-glyph" aria-hidden="true"></span><span>Year in review</span></button>
+        </div>
+      </aside>
+      <main id="main">
+        <header id="map-top">
+          <div class="identity"><span class="wordmark">Memory Map</span><div id="journal-switch"></div></div>
+          <div class="switches">
+            <div class="seg" id="scopes" role="group" aria-label="Map scope"></div>
+            <div class="seg" id="modes" role="group" aria-label="Map presentation"></div>
+          </div>
+          <div id="toolbar">
+            <button id="search-toggle" aria-expanded="false" aria-controls="search-area" aria-label="Open search" title="Search"><i data-icon="search"></i></button>
+            <div id="search-area">
+              <form id="search-form">
+                <button aria-label="Search" title="Search"><i data-icon="search"></i></button>
+                <input id="query" aria-label="Search" autocomplete="off" placeholder="Find a place">
+                <select aria-label="Search type" id="search-type"><option>Places</option><option>My Memories</option></select>
+              </form>
+              <div id="results" hidden></div>
+            </div>
+            <button id="filter" aria-label="Filter memories" title="Filter memories"><i data-icon="filter"></i></button>
+            <button id="inspire" aria-label="Memory Inspiration" title="Memory Inspiration"><i data-icon="inspiration"></i><span>Memory Inspiration</span></button>
+          </div>
+          <div id="chips" hidden></div>
+        </header>
+        <section id="stage" aria-label="Map workspace">
+          <div id="map-wrap">
+            <canvas
+              tabindex="0"
+              id="map"
+              aria-label="Geographic map. Arrow keys pan, plus and minus zoom, Enter adds a memory at the center."
+            ></canvas>
+            <div id="markers"></div>
+            <h1 id="story-title" hidden>New York, Slowly Becoming Mine</h1>
+            <div id="map-caption"></div>
+            <div id="map-utilities">
+              <button title="Zoom in" id="zoom-in" aria-label="Zoom in"><i data-icon="plus"></i></button
+              ><button title="Zoom out" id="zoom-out" aria-label="Zoom out"><i data-icon="minus"></i></button
+              ><button id="recenter" aria-label="Return to starting location" title="Return to starting location"><i data-icon="location"></i></button>
+              <button id="mute" aria-label="Enable sound previews">
+                <i data-icon="mute"></i>
+              </button>
+            </div>
+            <div id="attribution">Natural Earth · NYC Open Data · U.S. Census Bureau</div>
+          </div>
+          <article id="page" tabindex="-1" hidden></article>
+          <aside class="journal-surface" id="dock" hidden aria-label="Memory panel"></aside>
+        </section>
+        <footer id="time" aria-label="Map timeline">
+          <button id="time-toggle" aria-expanded="true" aria-controls="time-controls" title="Collapse timeline" aria-label="Collapse timeline"><i data-icon="timeline"></i></button>
+          <div id="time-controls">
+            <button id="play" aria-label="Play timeline"><i data-icon="play"></i></button>
+            <label for="scrub" id="when">Today</label>
+            <input type="range" id="scrub" min="0" max="1" value="1" aria-label="Historical cutoff">
+            <button id="now">Today</button>
+          </div>
+        </footer>
+        <button id="add" class="primary"><i data-icon="plus"></i>Add memory</button>
+      </main>
+    </div>
+    <dialog id="dialog"><div id="dialog-content"></div></dialog>
+    <div id="toast" role="status" aria-live="polite" hidden></div>
+    <noscript
+      >Memory Map uses JavaScript to save memories and draw the map. Enable JavaScript to open your
+      journal.</noscript
+    >
+  </body>
+</html>
