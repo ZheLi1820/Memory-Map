@@ -1,5 +1,7 @@
 # Memory Map · Final functional QA report
 
+**New York search update.** After the original offline review below, the team approved Photon for online place-name suggestions. An isolated Edge session tested The Dakota and The Ansonia against the live service through the application search field. Both selections centered the existing map and populated the editor. A saved result remained searchable with the browser offline flag set. An induced service failure preserved offline atlas results. Coordinate search and map picking passed. This update was tested locally, not on the public deployment.
+
 **Submission verdict — ready for the approved personal, offline classroom demonstration.** The main journey from recording a memory to finding it in the map, calendar and annual report passed. Collaboration works as a persistent fictional journal on one device. Production multi-user use and worldwide street-level search remain outside this delivery.
 
 ## Basis and method

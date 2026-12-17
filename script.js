@@ -442,7 +442,58 @@ actions["clear-dialog"] = () => {
   closeModal();
   actions.clear();
 };
-function search() {
+let searchTimer;
+let placeRequest;
+
+function cancelPlaceSearch() {
+  clearTimeout(searchTimer);
+  placeRequest?.abort();
+  placeRequest = null;
+}
+
+function resultButton(place, index) {
+  const detail = unique([place.region, place.country]).join(", ");
+  return '<button data-result="' + index + '">' + esc(place.name || "Custom coordinate") +
+    " <small>" + esc(detail) + "</small></button>";
+}
+
+async function addPhotonResults(q, locations, section, request) {
+  const params = new URLSearchParams({ q, bbox: "-74.26,40.49,-73.70,40.92", limit: "8" });
+  const timeout = setTimeout(() => request.abort(), 6000);
+  try {
+    const response = await fetch("https://photon.komoot.io/api/?" + params, {
+      signal: request.signal, credentials: "omit", referrerPolicy: "no-referrer",
+    });
+    if (!response.ok) throw new Error("Place search unavailable");
+    const data = await response.json();
+    if (placeRequest !== request || !section.isConnected || $("#results").hidden) return;
+    const buttons = [];
+    for (const feature of data.features) {
+      const p = feature.properties;
+      const [lng, lat] = feature.geometry?.coordinates || [];
+      if (!p?.name || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      const borough = containing(localParts, lng, lat);
+      if (!borough) continue; // The query rectangle also includes parts of New Jersey.
+      const id = "osm-" + p.osm_type + "-" + p.osm_id;
+      if (locations.some(item => item.id === id || (item.name.toLowerCase() === p.name.toLowerCase() &&
+          Math.abs(item.lat - lat) < 0.001 && Math.abs(item.lng - lng) < 0.001))) continue;
+      const place = { id, name: p.name, lat, lng, city: "New York", country: "United States of America",
+        region: unique([[p.housenumber, p.street].filter(Boolean).join(" "), borough.name]).join(", ") };
+      buttons.push(resultButton(place, locations.length));
+      locations.push(place);
+    }
+    section.innerHTML = (buttons.length ? '<div class="meta">New York places</div>' + buttons.join("") :
+      '<div class="meta">No additional New York matches.</div>') +
+      '<small>Photon · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>';
+  } catch {
+    if (placeRequest === request) section.textContent = "Online search unavailable. Try the offline atlas or pick a map point.";
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function search(delay = 0) {
+  cancelPlaceSearch();
   const q = $("#query").value.trim(),
     box = $("#results");
   box.hidden = false;
@@ -457,24 +508,21 @@ function search() {
     return;
   }
   const locations = findPlaces(q);
+  const online = q.length >= 3 && navigator.onLine && /\p{L}/u.test(q);
   box.innerHTML =
+    (online ? '<div id="online-places" aria-live="polite"><span class="meta">Searching New York via Photon…</span></div>' : "") +
     '<div class="meta">Offline atlas · countries, cities, Manhattan streets and saved places</div>' +
-    locations
-      .map(
-        (p, i) =>
-          '<button data-result="' +
-          i +
-          '">' +
-          esc(p.name || "Custom coordinate") +
-          " <small>" +
-          esc(unique([p.region, p.country]).join(", ")) +
-          "</small></button>",
-      )
-      .join("") +
+    locations.map(resultButton).join("") +
     (locations.length
       ? ""
-      : "<p>No indexed place matches. Try latitude, longitude or select a map point.</p>") +
+      : "<p>No offline match. Enter coordinates or select a map point.</p>") +
     button("Close", "close-search");
+  if (online) {
+    const request = new AbortController();
+    const section = $("#online-places");
+    placeRequest = request;
+    searchTimer = setTimeout(() => addPhotonResults(q, locations, section, request), delay);
+  }
   box.onclick = (e) => {
     const b = e.target.closest("[data-result]");
     if (!b) return;
@@ -492,7 +540,10 @@ function search() {
     else openEditor(p);
   };
 }
-actions["close-search"] = () => ($("#results").hidden = true);
+actions["close-search"] = () => {
+  cancelPlaceSearch();
+  $("#results").hidden = true;
+};
 function showPlace(id) {
   if (draft && !abandonDraft()) return;
   const ms = eligible().filter((m) => m.placeId === id),
@@ -1013,7 +1064,7 @@ function setSearchExpanded(open) {
   $("#toolbar").classList.toggle("search-open", open);
   $("#search-toggle").setAttribute("aria-expanded", String(open));
   $("#search-toggle").setAttribute("aria-label", open ? "Close search" : "Open search");
-  if (!open) $("#results").hidden = true;
+  if (!open) actions["close-search"]();
 }
 function setup() {
   window.addEventListener("unhandledrejection", (e) => {
@@ -1054,10 +1105,15 @@ function setup() {
     e.preventDefault();
     search();
   };
+  $("#query").oninput = (e) => {
+    if ($("#search-type").value !== "Places") return;
+    if (!e.isComposing && e.target.value.trim()) search(450);
+    else actions["close-search"]();
+  };
   $("#search-type").onchange = () => {
     $("#query").placeholder =
       $("#search-type").value === "Places" ? "Find a place" : "Find a memory";
-    $("#results").hidden = true;
+    actions["close-search"]();
   };
   $("#add").onclick = () => openEditor();
   $("#filter").onclick = filterForm;
@@ -1102,7 +1158,7 @@ function setup() {
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || $("#dialog").open) return;
     if ($("#immersive")) actions["exit-emblem"]();
-    else if (!$("#results").hidden) { $("#results").hidden = true; $("#query").focus(); }
+    else if (!$("#results").hidden) { actions["close-search"](); $("#query").focus(); }
     else if ($("#toolbar").classList.contains("search-open")) { setSearchExpanded(false); $("#search-toggle").focus(); }
     else if (!$("#app").classList.contains("compact")) { setNavigationExpanded(false); $("#brand").focus(); }
     else if (!$("#dock").hidden) actions["close-dock"]();
